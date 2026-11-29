@@ -84,8 +84,8 @@
   const API_URL = location.hostname === 'teachers.fortepiano.in' ? PROD_URL : STAGING_URL;
   const KEY = 'fp_token';
   const main = document.getElementById('main');
-  const PAGE_VERSION = '2026-11-24.1';   // keep in step with APP_VERSION in Core.gs when both change
-  const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31 };
+  const PAGE_VERSION = '2026-11-26.1';   // keep in step with APP_VERSION in Core.gs when both change
+  const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '' };
   document.getElementById('ver').textContent = 'page ' + PAGE_VERSION;
 
   const ERRORS = {
@@ -118,7 +118,8 @@
     PAUSE_BAD_RANGE: 'The last day must be on or after the first day.',
     PAUSE_USED: 'This student has already used the pause for this year.',
     PAUSE_OVERLAP: 'This overlaps another pause of this student.',
-    CLASSES_IN_PAUSE: 'A class is already logged inside those days. Start the pause after it.'
+    CLASSES_IN_PAUSE: 'A class is already logged inside those days. Start the pause after it.',
+    TRIAL_RATE_MISSING: 'The trial fee for this student is not set yet. Ask the admin to set it, then log the class.'
   };
 
   function h(tag, props, ...kids) {
@@ -282,6 +283,16 @@
     });
   }
 
+  // "Last time" (D050): the previous attended class, above the form. Shows who took it, never a rate.
+  const KIND_LABEL = { TRIAL: 'Trial', MAKEUP: 'Make-up', ASSESSMENT: 'Assessment' };
+  function lastTimeBlock(lt) {
+    return h('div', { className: 'erow' },
+      h('div', { className: 'ehead' }, h('b', { textContent: 'Last time' }),
+        h('span', { className: 'enote', textContent: [niceDate(lt.date), KIND_LABEL[lt.kind], lt.stage, lt.teacher ? 'by ' + lt.teacher : ''].filter(Boolean).join(' · ') })),
+      lt.covered ? h('div', { className: 'enote', style: 'white-space:pre-wrap', textContent: 'Covered: ' + lt.covered }) : null,
+      lt.homework ? h('div', { className: 'enote', style: 'white-space:pre-wrap;margin-top:4px', textContent: 'Practice: ' + lt.homework }) : null);
+  }
+
   function showForm(s, extra) {
     const assessment = extra === true;
     const makeup = extra && extra !== true ? extra : null;
@@ -351,6 +362,9 @@
       clearDraft(dKey);
       if (!assessment && !makeup) { S.logged[s.studentId] = status; S.loggedIds[s.studentId] = r.classId; }
       if (r.term) Object.assign(s, { remaining: r.term.remaining, renewalDue: r.term.renewalDue, reschedulesUsed: r.term.reschedulesUsed, canReschedule: r.term.canReschedule, teacherReschedulesUsed: r.term.teacherReschedulesUsed, pending: r.term.pending || [] });
+      if (status === 'ATTENDED' && !assessment && (!s.lastTime || date.value >= s.lastTime.date)) {
+        s.lastTime = { date: date.value, kind: makeup ? 'MAKEUP' : (s.status === 'TRIAL' ? 'TRIAL' : 'REGULAR'), stage: (S.stages.find(g => g.stageId === stage.value) || {}).name || '', covered: (covered.value || '').trim(), homework: (hw.value || '').trim(), teacher: S.myName };
+      }
       showDone(s, status, date.value, r);
     };
 
@@ -361,10 +375,11 @@
       (!assessment && !makeup && s.status !== 'TRIAL' && s.pause && s.pause.canPause) ? h('button', { className: 'back', type: 'button', textContent: 'Pause classes for this student ›', onclick: () => showPause(s) }) : null,
       draft ? h('p', { className: 'hint', textContent: 'Your unsaved draft was restored.' }) : null,
       (s.rate != null) ? h('p', { className: 'hint', textContent: 'Your rate for this student: ' + inr(s.rate) + ' per class.' }) : null,
+      s.lastTime ? lastTimeBlock(s.lastTime) : null,
       makeup ? h('p', { className: 'note show warn', textContent: `Make-up for the class of ${niceDate(makeup.originalDate)}. ` + (makeup.daysLeft == null ? 'No deadline for this make-up.' : (makeup.daysLeft === 0 ? 'Today is the last day.' : makeup.daysLeft + ' day' + (makeup.daysLeft === 1 ? '' : 's') + ' left (last day ' + niceDate(makeup.expiresOn) + ').')) }) : null,
       h('div', { className: 'seg' }, bAtt, bAbs),
       h('div', { className: 'field' }, h('label', { htmlFor: 'f-date', textContent: 'Class date' }), date),
-      (assessment || s.status === 'TRIAL') ? h('p', { className: 'note show', style: 'background:#fdf8ef;color:#8a6508;margin:0 0 16px', textContent: assessment ? 'Assessment session: not paid, and it does not use up a paid class.' : 'This is a trial class.' }) : null,
+      (assessment || s.status === 'TRIAL') ? h('p', { className: 'note show', style: 'background:#fdf8ef;color:#8a6508;margin:0 0 16px', textContent: assessment ? 'Assessment session: not paid, and it does not use up a paid class.' : (s.rate != null ? 'This is a trial class. It is paid at the fee above, attended or absent, and does not use up a paid class.' : 'This is a trial class, but its fee is not set yet. Ask the admin to set it before you log it.') }) : null,
       h('div', { className: 'field' }, h('label', { htmlFor: 'f-stage', textContent: 'Stage' }), stage),
       h('div', { className: 'field' }, coveredLabel, covered),
       hwField, submit, note);
@@ -630,6 +645,7 @@
       }
       const who = document.getElementById('who');
       S.role = me.teacher.role;
+      S.myName = me.teacher.name;
       document.getElementById('ver').textContent = 'page ' + PAGE_VERSION + ' · server ' + (me.version || '?');
       who.replaceChildren('Teaching as ', h('b', { textContent: me.teacher.name }));
       await loadStudents();
