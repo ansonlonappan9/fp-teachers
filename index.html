@@ -32,6 +32,8 @@
   .ehead { display: flex; justify-content: space-between; margin-bottom: 8px; }
   .ebar { height: 8px; background: var(--cream); border-radius: 100px; overflow: hidden; margin-bottom: 6px; }
   .ebar i { display: block; height: 100%; background: var(--gold); }
+  button.erow { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  button.erow:hover { border-color: var(--gold); }
   .erow small, .enote { color: var(--muted); font-size: 13px; line-height: 1.5; }
   .big { font-family: Georgia, serif; font-size: 34px; margin: 4px 0; }
   a.btn { display: block; text-align: center; text-decoration: none; }
@@ -84,7 +86,7 @@
   const API_URL = location.hostname === 'teachers.fortepiano.in' ? PROD_URL : STAGING_URL;
   const KEY = 'fp_token';
   const main = document.getElementById('main');
-  const PAGE_VERSION = '2026-11-26.1';   // keep in step with APP_VERSION in Core.gs when both change
+  const PAGE_VERSION = '2026-11-29.1';   // keep in step with APP_VERSION in Core.gs when both change
   const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '' };
   document.getElementById('ver').textContent = 'page ' + PAGE_VERSION;
 
@@ -248,8 +250,9 @@
           h('div', { className: 'enote', textContent: niceMonth(r.thisMonth.month) + ' so far' }),
           h('div', { className: 'big', textContent: inr(r.thisMonth.total) }),
           h('div', { className: 'enote', textContent: `${r.thisMonth.classes} class${r.thisMonth.classes === 1 ? '' : 'es'}. Classes are paid in the month you log them, subject to verification.` })),
+        h('button', { className: 'strip', type: 'button', textContent: 'See ' + niceMonth(r.thisMonth.month) + ' at a glance  ›', onclick: () => showMonth(r.thisMonth.month) }),
         r.months.length ? null : h('div', { className: 'msg', textContent: 'No classes logged yet.' }),
-        ...r.months.slice().reverse().map(m => h('div', { className: 'erow' },
+        ...r.months.slice().reverse().map(m => h('button', { className: 'erow', type: 'button', onclick: () => showMonth(m.month) },
           h('div', { className: 'ehead' }, h('span', { textContent: niceMonth(m.month) }), h('b', { textContent: inr(m.total) })),
           h('div', { className: 'ebar' }, h('i', { style: 'width:' + Math.max(0, Math.round(m.total / max * 100)) + '%' })),
           h('small', { textContent: `${m.classes} class${m.classes === 1 ? '' : 'es'}` + (m.adjustments ? `, adjustments ${inr(m.adjustments)}` : '') }))));
@@ -264,6 +267,7 @@
     const pendingCount = S.students.reduce((n, st) => n + (st.pending || []).length, 0);
     put(h('h1', { textContent: 'My students' }), strip,
       h('button', { className: 'strip', type: 'button', textContent: 'Schedule: next 3 days  ›', onclick: showSchedule }),
+      h('button', { className: 'strip', type: 'button', textContent: 'Weekly report  ›', onclick: () => showWeekly() }),
       pendingCount ? h('button', { className: 'strip', type: 'button', textContent: `Pending make-ups: ${pendingCount}  ›`, onclick: showPending }) : null,
       S.role === 'ADMIN' ? h('button', { className: 'back', type: 'button', textContent: 'Log an assessment ›', onclick: showPicker }) : null);
     loadStrip(strip);
@@ -563,6 +567,69 @@
         h('div', { textContent: 'No more pauses are available for this student this year.', style: 'margin-top:8px;color:var(--muted)' })),
       r.message ? messageBox(r.message, '') : h('p', { className: 'note show warn', textContent: 'Send the pause notice to the parent on WhatsApp as usual.' }),
       h('button', { className: 'btn', type: 'button', textContent: 'Back to students', onclick: showList }));
+  }
+
+  async function showWeekly(weekOf) {
+    show('Loading…', '');
+    try {
+      const r = await api('weeklyReport', weekOf ? { weekOf } : {});
+      if (r.error === 'UNAUTHORIZED') return unauthorized();
+      if (!r.ok) return show('Something went wrong', 'Please try again in a moment.', true);
+      S.view = 'weekly';
+      const c = r.counts, m = r.marked;
+      const row = (label, n) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: String(n) })));
+      const bPrev = h('button', { type: 'button', textContent: '‹ Earlier week', onclick: () => showWeekly(r.prevWeekOf) });
+      const bNext = h('button', { type: 'button', textContent: 'Later week ›', onclick: () => showWeekly(r.nextWeekOf) });
+      if (!r.prevWeekOf) bPrev.disabled = true;
+      if (!r.nextWeekOf) bNext.disabled = true;
+      put(
+        h('button', { className: 'back', type: 'button', textContent: '‹ Back to students', onclick: showList }),
+        h('h1', { textContent: 'Weekly report' }),
+        h('div', { className: 'seg' }, bPrev, bNext),
+        h('p', { className: 'hint', style: 'margin:0 0 12px;color:var(--ink)', textContent: r.week.label }),
+        row('Classes taken', c.regular), row('Make-ups done', c.makeups), row('Trial classes', c.trials), row('Absent', c.absent),
+        row('Reschedules: parent asked', c.parentReschedules), row('Reschedules: you asked', c.teacherReschedules),
+        h('div', { className: 'erow' },
+          h('div', { className: 'ehead' }, h('b', { textContent: 'Marked classes' })),
+          h('div', { className: 'enote', textContent: m.headline }),
+          ...m.unmarked.map(u => h('div', { className: 'enote', style: 'margin-top:4px', textContent: u })),
+          m.unmarked.length ? h('div', { className: 'enote', style: 'margin-top:6px', textContent: 'Please mark attendance for any you missed.' }) : null,
+          m.unmatched.length ? h('div', { className: 'enote', style: 'margin-top:6px', textContent: 'Not matched to your students (ask the admin): ' + m.unmatched.join(', ') }) : null),
+        h('p', { className: 'hint', textContent: 'Classes are counted on the day they happened. Reschedules are counted in the week they were logged. Pay follows the month a class is logged: see My earnings.' }));
+    } catch (e) {
+      show('Could not load', 'Check your internet and try again.', true);
+    }
+  }
+
+  async function showMonth(month) {
+    show('Loading…', '');
+    try {
+      const r = await api('monthDetail', { month });
+      if (r.error === 'UNAUTHORIZED') return unauthorized();
+      if (!r.ok) return show('Something went wrong', 'Please try again in a moment.', true);
+      S.view = 'month';
+      const d = r.detail;
+      const name = new Date(month + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', timeZone: 'UTC' });
+      const cls = n => `${n} class${n === 1 ? '' : 'es'}`;
+      const money = (label, sub, amount) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: inr(amount) })), h('small', { textContent: sub }));
+      const count = (label, n) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: String(n) })));
+      put(
+        h('button', { className: 'back', type: 'button', textContent: '‹ My earnings', onclick: showEarnings }),
+        h('h1', { textContent: `Your ${name} at a glance` }),
+        money('Regular classes', cls(d.regular.count), d.regular.pay),
+        money('Make-up classes', cls(d.makeups.count), d.makeups.pay),
+        d.trials.count ? money('Trial classes', cls(d.trials.count), d.trials.pay) : null,
+        d.assessments.count ? money('Assessment sessions', cls(d.assessments.count), d.assessments.pay) : null,
+        money('Absent classes (paid)', cls(d.absent.count), d.absent.pay),
+        money('Make-ups that expired (paid)', `${d.expired.count} make-up${d.expired.count === 1 ? '' : 's'}`, d.expired.pay),
+        money('Bonus, event fees and other adjustments', `${d.other.count} entr${d.other.count === 1 ? 'y' : 'ies'}`, d.other.pay),
+        h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('b', { textContent: 'Total for the month' }), h('b', { textContent: inr(d.total) }))),
+        h('h1', { textContent: 'Reschedules logged', style: 'font-size:18px;margin-top:18px' }),
+        count('Parent asked', d.parentReschedules), count('You asked', d.teacherReschedules),
+        h('p', { className: 'hint', textContent: 'Classes and money are by pay month: the month you logged the class. Reschedules are counted in the month they were logged. Pay is subject to verification.' }));
+    } catch (e) {
+      show('Could not load', 'Check your internet and try again.', true);
+    }
   }
 
   function showPending() {
