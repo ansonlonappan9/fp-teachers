@@ -34,6 +34,8 @@
   .ebar i { display: block; height: 100%; background: var(--gold); }
   button.erow { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   button.erow:hover { border-color: var(--gold); }
+  .elist { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
+  .elist .enote { margin-bottom: 4px; }
   .erow small, .enote { color: var(--muted); font-size: 13px; line-height: 1.5; }
   .big { font-family: Georgia, serif; font-size: 34px; margin: 4px 0; }
   a.btn { display: block; text-align: center; text-decoration: none; }
@@ -86,7 +88,7 @@
   const API_URL = location.hostname === 'teachers.fortepiano.in' ? PROD_URL : STAGING_URL;
   const KEY = 'fp_token';
   const main = document.getElementById('main');
-  const PAGE_VERSION = '2026-11-29.1';   // keep in step with APP_VERSION in Core.gs when both change
+  const PAGE_VERSION = '2026-11-30.1';   // keep in step with APP_VERSION in Core.gs when both change
   const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '' };
   document.getElementById('ver').textContent = 'page ' + PAGE_VERSION;
 
@@ -569,6 +571,18 @@
       h('button', { className: 'btn', type: 'button', textContent: 'Back to students', onclick: showList }));
   }
 
+  // A report row that opens in place into the students and class dates behind its number. A row with nothing behind it stays flat.
+  const fmtDate = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+  const groupLines = groups => (groups || []).map(g => `${g.student} - ${g.dates.map(d => fmtDate(d.date) + (d.note ? ' (' + d.note + ')' : '')).filter(Boolean).join(', ') || 'date not recorded'}`);
+  function expandRow(label, value, sub, lines) {
+    const head = h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: value }));
+    if (!lines.length) return h('div', { className: 'erow' }, head, sub ? h('small', { textContent: sub }) : null);
+    const list = h('div', { className: 'elist', hidden: true }, ...lines.map(t => h('div', { className: 'enote', textContent: t })));
+    const row = h('button', { className: 'erow', type: 'button' }, head, sub ? h('small', { textContent: sub }) : null, list);
+    row.onclick = () => { list.hidden = !list.hidden; row.setAttribute('aria-expanded', String(!list.hidden)); };
+    return row;
+  }
+
   async function showWeekly(weekOf) {
     show('Loading…', '');
     try {
@@ -577,7 +591,7 @@
       if (!r.ok) return show('Something went wrong', 'Please try again in a moment.', true);
       S.view = 'weekly';
       const c = r.counts, m = r.marked;
-      const row = (label, n) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: String(n) })));
+      const row = (label, key) => expandRow(label, String(c[key]), '', groupLines(r.lists[key]));
       const bPrev = h('button', { type: 'button', textContent: '‹ Earlier week', onclick: () => showWeekly(r.prevWeekOf) });
       const bNext = h('button', { type: 'button', textContent: 'Later week ›', onclick: () => showWeekly(r.nextWeekOf) });
       if (!r.prevWeekOf) bPrev.disabled = true;
@@ -587,15 +601,16 @@
         h('h1', { textContent: 'Weekly report' }),
         h('div', { className: 'seg' }, bPrev, bNext),
         h('p', { className: 'hint', style: 'margin:0 0 12px;color:var(--ink)', textContent: r.week.label }),
-        row('Classes taken', c.regular), row('Make-ups done', c.makeups), row('Trial classes', c.trials), row('Absent', c.absent),
-        row('Reschedules: parent asked', c.parentReschedules), row('Reschedules: you asked', c.teacherReschedules),
+        h('p', { className: 'hint', textContent: 'Tap a row to see the students and dates.' }),
+        row('Classes taken', 'regular'), row('Make-ups done', 'makeups'), row('Trial classes', 'trials'), row('Absent', 'absent'),
+        row('Reschedules: parent asked', 'parentReschedules'), row('Reschedules: you asked', 'teacherReschedules'),
         h('div', { className: 'erow' },
           h('div', { className: 'ehead' }, h('b', { textContent: 'Marked classes' })),
           h('div', { className: 'enote', textContent: m.headline }),
           ...m.unmarked.map(u => h('div', { className: 'enote', style: 'margin-top:4px', textContent: u })),
           m.unmarked.length ? h('div', { className: 'enote', style: 'margin-top:6px', textContent: 'Please mark attendance for any you missed.' }) : null,
           m.unmatched.length ? h('div', { className: 'enote', style: 'margin-top:6px', textContent: 'Not matched to your students (ask the admin): ' + m.unmatched.join(', ') }) : null),
-        h('p', { className: 'hint', textContent: 'Classes are counted on the day they happened. Reschedules are counted in the week they were logged. Pay follows the month a class is logged: see My earnings.' }));
+        h('p', { className: 'hint', textContent: 'Classes are counted on the day they happened. Reschedules are counted in the week they were logged, and the date shown is the class that was rescheduled. Pay follows the month a class is logged: see My earnings.' }));
     } catch (e) {
       show('Could not load', 'Check your internet and try again.', true);
     }
@@ -611,22 +626,24 @@
       const d = r.detail;
       const name = new Date(month + '-01T00:00:00Z').toLocaleDateString('en-IN', { month: 'long', timeZone: 'UTC' });
       const cls = n => `${n} class${n === 1 ? '' : 'es'}`;
-      const money = (label, sub, amount) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: inr(amount) })), h('small', { textContent: sub }));
-      const count = (label, n) => h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('span', { textContent: label }), h('b', { textContent: String(n) })));
+      const L = r.lists;
+      const money = (label, sub, amount, lines) => expandRow(label, inr(amount), sub, lines);
+      const count = (label, n, lines) => expandRow(label, String(n), '', lines);
       put(
         h('button', { className: 'back', type: 'button', textContent: '‹ My earnings', onclick: showEarnings }),
         h('h1', { textContent: `Your ${name} at a glance` }),
-        money('Regular classes', cls(d.regular.count), d.regular.pay),
-        money('Make-up classes', cls(d.makeups.count), d.makeups.pay),
-        d.trials.count ? money('Trial classes', cls(d.trials.count), d.trials.pay) : null,
-        d.assessments.count ? money('Assessment sessions', cls(d.assessments.count), d.assessments.pay) : null,
-        money('Absent classes (paid)', cls(d.absent.count), d.absent.pay),
-        money('Make-ups that expired (paid)', `${d.expired.count} make-up${d.expired.count === 1 ? '' : 's'}`, d.expired.pay),
-        money('Bonus, event fees and other adjustments', `${d.other.count} entr${d.other.count === 1 ? 'y' : 'ies'}`, d.other.pay),
+        h('p', { className: 'hint', textContent: 'Tap a row to see the students and dates.' }),
+        money('Regular classes', cls(d.regular.count), d.regular.pay, groupLines(L.regular)),
+        money('Make-up classes', cls(d.makeups.count), d.makeups.pay, groupLines(L.makeups)),
+        d.trials.count ? money('Trial classes', cls(d.trials.count), d.trials.pay, groupLines(L.trials)) : null,
+        d.assessments.count ? money('Assessment sessions', cls(d.assessments.count), d.assessments.pay, groupLines(L.assessments)) : null,
+        money('Absent classes (paid)', cls(d.absent.count), d.absent.pay, groupLines(L.absent)),
+        money('Make-ups that expired (paid)', `${d.expired.count} make-up${d.expired.count === 1 ? '' : 's'}`, d.expired.pay, groupLines(L.expired)),
+        money('Bonus, event fees and other adjustments', `${d.other.count} entr${d.other.count === 1 ? 'y' : 'ies'}`, d.other.pay, L.other),
         h('div', { className: 'erow' }, h('div', { className: 'ehead' }, h('b', { textContent: 'Total for the month' }), h('b', { textContent: inr(d.total) }))),
         h('h1', { textContent: 'Reschedules logged', style: 'font-size:18px;margin-top:18px' }),
-        count('Parent asked', d.parentReschedules), count('You asked', d.teacherReschedules),
-        h('p', { className: 'hint', textContent: 'Classes and money are by pay month: the month you logged the class. Reschedules are counted in the month they were logged. Pay is subject to verification.' }));
+        count('Parent asked', d.parentReschedules, groupLines(L.parentReschedules)), count('You asked', d.teacherReschedules, groupLines(L.teacherReschedules)),
+        h('p', { className: 'hint', textContent: 'Classes and money are by pay month: a class is paid in the month you logged it, so a class from the end of the previous month can appear here (marked "from an earlier month"). Reschedules are counted in the month they were logged, and the date shown for them and for expired make-ups is the class that was rescheduled. Pay is subject to verification.' }));
     } catch (e) {
       show('Could not load', 'Check your internet and try again.', true);
     }
