@@ -3,73 +3,111 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FFFFFF">
 <title>Fortepiano — Teachers</title>
 <style>
-  /* Same look as the V1 app on purpose: teachers already know it. */
-  :root { --ink:#1a1410; --paper:#faf7f2; --cream:#f2ede4; --border:#e0d8cc; --muted:#6f685f; --rust:#c25c3a; --sage:#4a6b4c; --gold:#e8b86d; color-scheme: light; }
+  /* Fortepiano look (D060): the colours of fortepiano.in. White page, near-black text, grey for secondary text, green accent. */
+  :root {
+    --accent: #00AE84; --accent-ink: #007A5C; --accent-tint: #E6F7F2;
+    --ink: #000100; --muted: #666666; --bg: #FFFFFF;
+    --surface: #F5F7F6; --border: #E3E7E5;
+    --rust: #C8402E; --rust-tint: #FDEEEB; --amber: #7A5200; --amber-tint: #FFF4DB;
+    /* old names, kept so nothing else has to change */
+    --paper: var(--bg); --cream: var(--surface); --sage: var(--accent-ink); --gold: var(--accent);
+    color-scheme: light;
+  }
   * { box-sizing: border-box; margin: 0; }
-  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  body { font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .env { background: var(--rust); color: #fff; text-align: center; font-size: 12px; font-weight: 600; padding: 6px; display: none; }
-  header { background: var(--ink); color: var(--paper); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
-  .brand { font-family: Georgia, serif; font-size: 22px; color: var(--gold); }
-  .who { font-size: 13px; color: #b8b0a4; }
-  .who b { color: var(--paper); font-weight: 500; }
-  main { max-width: 480px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { font-family: Georgia, serif; font-size: 22px; font-weight: 400; margin-bottom: 14px; }
-  .card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: #fff; border: 1.5px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; }
-  .card:hover { border-color: var(--gold); }
-  .card:disabled { opacity: .6; cursor: default; }
+  header { background: var(--bg); color: var(--ink); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+  .brand { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); }
+  .who { font-size: 13px; color: var(--muted); }
+  .who b { color: var(--ink); font-weight: 600; }
+  main { max-width: 480px; margin: 0 auto; padding: 18px 16px 48px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 14px; }
+
+  /* Home: the Mark Attendance card holds the students; square tiles sit underneath */
+  .attend { background: var(--bg); border: 1.5px solid var(--border); border-radius: 22px; overflow: hidden; margin-bottom: 14px; }
+  .ahead { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--accent); color: #fff; }
+  .ahead .tico { background: rgba(255,255,255,.22); color: #fff; }
+  .atitle { flex: 1; min-width: 0; }
+  .atitle b { display: block; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .atitle span { display: block; font-size: 12.5px; color: rgba(255,255,255,.88); margin-top: 2px; }
+  .chip { background: #fff; color: var(--accent-ink); font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 100px; white-space: nowrap; }
+  .attend .card { border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; padding: 12px 16px; min-height: 62px; background: var(--bg); }
+  .attend .card:first-of-type { border-top: 0; }
+  .attend .card:hover { background: #FAFCFB; }
+  .attend .msg { padding: 28px 16px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { position: relative; aspect-ratio: 1 / 1; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--bg); border: 1.5px solid var(--border); border-radius: 22px; padding: 16px; }
+  .tile:hover, .tile:active { border-color: var(--accent); background: #FAFCFB; }
+  .tile--wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 14px 16px; }
+  .tico { width: 44px; height: 44px; border-radius: 14px; background: var(--accent-tint); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .tico svg { width: 24px; height: 24px; }
+  .ttext { display: block; }
+  .tlabel { display: block; font-weight: 700; font-size: 16px; line-height: 1.2; letter-spacing: -0.01em; }
+  .tsub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+  .tbadge { position: absolute; top: 14px; right: 14px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; min-width: 24px; height: 24px; padding: 0 8px; border-radius: 100px; display: flex; align-items: center; justify-content: center; }
+
+  .card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--bg); border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 8px; }
+  .card:hover { border-color: var(--accent); }
+  .card:disabled { opacity: .55; cursor: default; }
   .card:disabled:hover { border-color: var(--border); }
-  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--cream); border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; flex-shrink: 0; }
-  .name { flex: 1; font-weight: 500; }
-  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 100px; background: #fdf8ef; color: #8a6508; }
-  .badge.done { background: #eef5ee; color: var(--sage); }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+  .name { flex: 1; font-weight: 600; }
+  .badge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 100px; background: var(--surface); color: var(--muted); }
+  .badge.done { background: var(--accent-tint); color: var(--accent-ink); }
+  .badge.absent { background: var(--rust-tint); color: var(--rust); }
+  .badge.warn { background: var(--amber-tint); color: var(--amber); }
   .left { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .strip { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer; background: var(--cream); border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 14px; margin-bottom: 14px; }
-  .strip:hover { border-color: var(--gold); }
-  .erow { background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .strip { display: block; width: 100%; text-align: left; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+  .strip:hover { border-color: var(--accent); }
+  .erow { background: var(--bg); border: 1.5px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
   .ehead { display: flex; justify-content: space-between; margin-bottom: 8px; }
-  .ebar { height: 8px; background: var(--cream); border-radius: 100px; overflow: hidden; margin-bottom: 6px; }
-  .ebar i { display: block; height: 100%; background: var(--gold); }
+  .ebar { height: 8px; background: var(--surface); border-radius: 100px; overflow: hidden; margin-bottom: 6px; }
+  .ebar i { display: block; height: 100%; background: var(--accent); }
   button.erow { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-  button.erow:hover { border-color: var(--gold); }
+  button.erow:hover { border-color: var(--accent); }
   .elist { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
   .elist .enote { margin-bottom: 4px; }
   .erow small, .enote { color: var(--muted); font-size: 13px; line-height: 1.5; }
-  .big { font-family: Georgia, serif; font-size: 34px; margin: 4px 0; }
+  .big { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0; }
   a.btn { display: block; text-align: center; text-decoration: none; }
-  .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid var(--border); }
+  .btn.ghost { background: var(--bg); color: var(--ink); border: 1.5px solid var(--border); }
   .btn.wabtn { background: #25D366; color: #fff; }
-  .wa { background: #fff; border: 1.5px solid #25D366; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .wa { background: var(--bg); border: 1.5px solid #25D366; border-radius: 18px; padding: 16px; margin-bottom: 16px; }
   .wa-title { font-size: 13px; font-weight: 600; color: #1a8a3a; }
-  .wa-preview { white-space: pre-wrap; background: #f0fdf4; border: 1px solid #c3e6cb; border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.6; margin: 8px 0 12px; }
+  .wa-preview { white-space: pre-wrap; background: #f0fdf4; border: 1px solid #c3e6cb; border-radius: 12px; padding: 12px; font-size: 14px; line-height: 1.6; margin: 8px 0 12px; }
   .wa-actions { display: grid; gap: 8px; }
   .ver { text-align: center; font-size: 11px; color: var(--muted); padding: 0 16px 24px; }
-  .seg button.opt[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--cream); }
+  .seg button.opt[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-tint); }
   .seg button:disabled { opacity: .5; cursor: not-allowed; }
-  .note.warn { background: #fdf8ef; color: #8a6508; }
+  .note.warn { background: var(--amber-tint); color: var(--amber); }
   .hint { color: var(--muted); font-size: 13px; line-height: 1.5; margin: -8px 0 16px; }
-  .badge.absent { background: #fdf0ec; color: var(--rust); }
+  .erow ~ .hint { margin-top: 14px; }
+  .weeklabel { font-weight: 700; font-size: 16px; margin: 0 0 4px; }
   .msg { text-align: center; padding: 56px 16px; color: var(--muted); line-height: 1.6; }
-  .msg h2 { font-family: Georgia, serif; font-weight: 400; color: var(--ink); margin-bottom: 10px; }
-  .back { background: none; border: 0; font: inherit; color: var(--muted); cursor: pointer; padding: 4px 0; margin-bottom: 12px; }
+  .msg h2 { font-weight: 700; color: var(--ink); margin-bottom: 10px; }
+  .back { background: none; border: 0; font: inherit; font-weight: 600; color: var(--accent-ink); cursor: pointer; padding: 4px 0; margin-bottom: 12px; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
-  .seg button { font: inherit; font-weight: 500; padding: 13px; border-radius: 12px; border: 1.5px solid var(--border); background: #fff; color: var(--muted); cursor: pointer; }
-  .seg button[aria-pressed="true"].att { border-color: var(--sage); color: var(--sage); background: #eef5ee; }
-  .seg button[aria-pressed="true"].abs { border-color: var(--rust); color: var(--rust); background: #fdf0ec; }
+  .seg button { font: inherit; font-weight: 600; padding: 13px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer; }
+  .seg button[aria-pressed="true"].att { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-tint); }
+  .seg button[aria-pressed="true"].abs { border-color: var(--rust); color: var(--rust); background: var(--rust-tint); }
   label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
   .field { margin-bottom: 16px; }
-  input[type=date], select, textarea { width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 13px; }
+  input[type=date], input[type=time], select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1.5px solid var(--border); border-radius: 14px; padding: 11px 13px; }
+  input[type=date]:focus, input[type=time]:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
   textarea { resize: none; line-height: 1.5; }
   .check { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; font-size: 14px; }
-  .check input { width: 18px; height: 18px; }
-  .btn { width: 100%; background: var(--ink); color: var(--paper); border: 0; border-radius: 14px; padding: 15px; font: inherit; font-weight: 600; cursor: pointer; margin-top: 4px; }
-  .btn:disabled { background: var(--muted); cursor: not-allowed; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .btn { width: 100%; background: var(--accent); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; margin-top: 4px; }
+  .btn:hover { background: var(--accent-ink); }
+  .btn:disabled { background: #C9D1CE; cursor: not-allowed; }
   .note { font-size: 14px; line-height: 1.5; margin-top: 12px; padding: 11px 13px; border-radius: 12px; display: none; }
   .note.show { display: block; }
-  .note.error { background: #fdf0ec; color: #8f3a1f; }
-  .ok { background: #eef5ee; border: 1.5px solid var(--sage); border-radius: 14px; padding: 18px; margin-bottom: 16px; line-height: 1.55; }
+  .note.error { background: var(--rust-tint); color: #8F2E1F; }
+  .ok { background: var(--accent-tint); border: 1.5px solid var(--accent); border-radius: 18px; padding: 18px; margin-bottom: 16px; line-height: 1.55; }
 </style>
 </head>
 <body>
@@ -88,7 +126,7 @@
   const API_URL = location.hostname === 'teachers.fortepiano.in' ? PROD_URL : STAGING_URL;
   const KEY = 'fp_token';
   const main = document.getElementById('main');
-  const PAGE_VERSION = '2026-11-30.1';   // keep in step with APP_VERSION in Core.gs when both change
+  const PAGE_VERSION = '2026-12-03.1';   // keep in step with APP_VERSION in Core.gs when both change
   const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '' };
   document.getElementById('ver').textContent = 'page ' + PAGE_VERSION;
 
@@ -192,13 +230,14 @@
     showList();
   }
 
-  async function loadStrip(el) {
+  // The earnings tile fills in its second line once the numbers arrive. If they cannot be loaded the tile still opens the screen.
+  async function loadStrip(tileEl) {
     try {
       const r = await api('myEarnings');
-      if (!r.ok) return el.remove();
+      if (!r.ok) { tileEl.subEl.textContent = ''; return; }
       const m = r.thisMonth;
-      el.textContent = `This month: ${m.classes} class${m.classes === 1 ? '' : 'es'} · ${inr(m.total)}  ›`;
-    } catch (e) { el.remove(); }
+      tileEl.subEl.textContent = `This month: ${m.classes} class${m.classes === 1 ? '' : 'es'} · ${inr(m.total)}`;
+    } catch (e) { tileEl.subEl.textContent = ''; }
   }
 
   function messageBox(msg, note) {
@@ -263,30 +302,62 @@
     }
   }
 
+  // Simple line icons (fixed strings, no user text). Colour comes from the tile.
+  const ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  const ICONS = {
+    check: ICON_OPEN + '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 14l2 2 4-4"/></svg>',
+    calendar: ICON_OPEN + '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>',
+    chart: ICON_OPEN + '<path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+    wallet: ICON_OPEN + '<path d="M7 6h10M7 10h10M9 6c4 0 6 2 6 4s-2 4-6 4l6 5"/></svg>',
+    refresh: ICON_OPEN + '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+    clip: ICON_OPEN + '<path d="M8 4h8l3 3v13H5V4z"/><path d="M9 12h6M9 16h4"/></svg>'
+  };
+
+  // A square tile on the home screen: icon on top, name and a short second line at the bottom, an optional count in the corner.
+  function tile(icon, label, sub, onclick, badge, wide) {
+    const subEl = h('span', { className: 'tsub', textContent: sub || '' });
+    const el = h('button', { className: 'tile' + (wide ? ' tile--wide' : ''), type: 'button', onclick },
+      h('span', { className: 'tico', innerHTML: ICONS[icon] }),
+      badge ? h('span', { className: 'tbadge', textContent: String(badge) }) : null,
+      h('span', { className: 'ttext' }, h('span', { className: 'tlabel', textContent: label }), subEl));
+    el.subEl = subEl;
+    return el;
+  }
+
   function showList() {
     S.view = 'list'; S.form = null;
-    const strip = h('button', { className: 'strip', type: 'button', textContent: 'This month…', onclick: showEarnings });
+    const earn = tile('wallet', 'My earnings', 'This month…', showEarnings);
     const pendingCount = S.students.reduce((n, st) => n + (st.pending || []).length, 0);
-    put(h('h1', { textContent: 'My students' }), strip,
-      h('button', { className: 'strip', type: 'button', textContent: 'Schedule: next 3 days  ›', onclick: showSchedule }),
-      h('button', { className: 'strip', type: 'button', textContent: 'Weekly report  ›', onclick: () => showWeekly() }),
-      pendingCount ? h('button', { className: 'strip', type: 'button', textContent: `Pending make-ups: ${pendingCount}  ›`, onclick: showPending }) : null,
-      S.role === 'ADMIN' ? h('button', { className: 'back', type: 'button', textContent: 'Log an assessment ›', onclick: showPicker }) : null);
-    loadStrip(strip);
-    if (!S.students.length) return main.append(h('div', { className: 'msg', textContent: 'No students are assigned to you yet.' }));
-    S.students.forEach(s => {
+    const available = S.students.filter(st => !(st.pause && st.pause.active));
+    const marked = available.filter(st => S.logged[st.studentId]).length;
+    const todayText = S.today ? new Date(S.today + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+    const rows = S.students.map(s => {
       const done = S.logged[s.studentId];
       const paused = s.pause && s.pause.active, soon = s.pause && s.pause.upcoming;
-      main.append(h('button', { className: 'card', type: 'button', disabled: !!paused, onclick: (done && S.loggedIds[s.studentId]) ? () => showMessage(s, S.loggedIds[s.studentId]) : () => showForm(s) },
+      return h('button', { className: 'card', type: 'button', disabled: !!paused, onclick: (done && S.loggedIds[s.studentId]) ? () => showMessage(s, S.loggedIds[s.studentId]) : () => showForm(s) },
         h('span', { className: 'avatar', textContent: initials(s.name) }),
         h('span', { className: 'name', textContent: s.name }),
         s.status === 'TRIAL' ? h('span', { className: 'badge', textContent: 'Trial' }) : null,
         paused ? h('span', { className: 'badge', textContent: 'Paused till ' + niceDate(paused.endDate) }) : null,
         (!paused && soon) ? h('span', { className: 'badge', textContent: 'Pause from ' + niceDate(soon.startDate) }) : null,
         s.remaining != null ? h('span', { className: 'left', textContent: leftText(s.remaining, s.pending) }) : null,
-        s.renewalDue ? h('span', { className: 'badge', textContent: 'Renewal due' }) : null,
-        done ? h('span', { className: 'badge ' + (done === 'ABSENT' ? 'absent' : 'done'), textContent: (done === 'ABSENT' ? 'Absent today' : 'Logged today') + ' ›' }) : null));
+        s.renewalDue ? h('span', { className: 'badge warn', textContent: 'Renewal due' }) : null,
+        done ? h('span', { className: 'badge ' + (done === 'ABSENT' ? 'absent' : 'done'), textContent: (done === 'ABSENT' ? 'Absent today' : 'Logged today') + ' ›' }) : null);
     });
+    put(
+      h('div', { className: 'attend' },
+        h('div', { className: 'ahead' },
+          h('span', { className: 'tico', innerHTML: ICONS.check }),
+          h('div', { className: 'atitle' }, h('b', { textContent: 'Mark Attendance' }), h('span', { textContent: 'Today · ' + todayText })),
+          available.length ? h('span', { className: 'chip', textContent: `${marked} of ${available.length} marked` }) : null),
+        ...(rows.length ? rows : [h('div', { className: 'msg', textContent: 'No students are assigned to you yet.' })])),
+      h('div', { className: 'tiles' },
+        tile('calendar', 'Schedule', 'Next 3 days', showSchedule),
+        tile('chart', 'Weekly report', 'Classes and marking', () => showWeekly()),
+        earn,
+        tile('refresh', 'Make-ups', pendingCount ? `${pendingCount} waiting` : 'None pending', showPending, pendingCount),
+        S.role === 'ADMIN' ? tile('clip', 'Assessment', 'Log a head teacher session', showPicker, 0, true) : null));
+    loadStrip(earn);
   }
 
   // "Last time" (D050): the previous attended class, above the form. Shows who took it, never a rate.
@@ -385,7 +456,7 @@
       makeup ? h('p', { className: 'note show warn', textContent: `Make-up for the class of ${niceDate(makeup.originalDate)}. ` + (makeup.daysLeft == null ? 'No deadline for this make-up.' : (makeup.daysLeft === 0 ? 'Today is the last day.' : makeup.daysLeft + ' day' + (makeup.daysLeft === 1 ? '' : 's') + ' left (last day ' + niceDate(makeup.expiresOn) + ').')) }) : null,
       h('div', { className: 'seg' }, bAtt, bAbs),
       h('div', { className: 'field' }, h('label', { htmlFor: 'f-date', textContent: 'Class date' }), date),
-      (assessment || s.status === 'TRIAL') ? h('p', { className: 'note show', style: 'background:#fdf8ef;color:#8a6508;margin:0 0 16px', textContent: assessment ? 'Assessment session: not paid, and it does not use up a paid class.' : (s.rate != null ? 'This is a trial class. It is paid at the fee above, attended or absent, and does not use up a paid class.' : 'This is a trial class, but its fee is not set yet. Ask the admin to set it before you log it.') }) : null,
+      (assessment || s.status === 'TRIAL') ? h('p', { className: 'note show warn', style: 'margin:0 0 16px', textContent: assessment ? 'Assessment session: not paid, and it does not use up a paid class.' : (s.rate != null ? 'This is a trial class. It is paid at the fee above, attended or absent, and does not use up a paid class.' : 'This is a trial class, but its fee is not set yet. Ask the admin to set it before you log it.') }) : null,
       h('div', { className: 'field' }, h('label', { htmlFor: 'f-stage', textContent: 'Stage' }), stage),
       h('div', { className: 'field' }, coveredLabel, covered),
       hwField, submit, note);
@@ -600,7 +671,7 @@
         h('button', { className: 'back', type: 'button', textContent: '‹ Back to students', onclick: showList }),
         h('h1', { textContent: 'Weekly report' }),
         h('div', { className: 'seg' }, bPrev, bNext),
-        h('p', { className: 'hint', style: 'margin:0 0 12px;color:var(--ink)', textContent: r.week.label }),
+        h('p', { className: 'weeklabel', textContent: r.week.label }),
         h('p', { className: 'hint', textContent: 'Tap a row to see the students and dates.' }),
         row('Classes taken', 'regular'), row('Make-ups done', 'makeups'), row('Trial classes', 'trials'), row('Absent', 'absent'),
         row('Reschedules: parent asked', 'parentReschedules'), row('Reschedules: you asked', 'teacherReschedules'),
