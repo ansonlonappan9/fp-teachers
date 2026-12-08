@@ -27,21 +27,27 @@
   main { max-width: 480px; margin: 0 auto; padding: 18px 16px 48px; }
   h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 14px; }
 
-  /* Home: the Mark Attendance card holds the students; square tiles sit underneath */
-  .attend { background: var(--bg); border: 1.5px solid var(--border); border-radius: 22px; overflow: hidden; margin-bottom: 14px; }
-  .ahead { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--accent); color: #fff; }
-  .ahead .tico { background: rgba(255,255,255,.22); color: #fff; }
+  /* Home: square tiles. Mark Attendance is the green one; tapping it opens the students in a panel right under it (D061). */
+  [hidden] { display: none !important; }
+  .attend { grid-column: 1 / -1; background: var(--bg); border: 1.5px solid var(--accent); border-radius: 22px; overflow: hidden; }
+  .ahead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--accent-tint); }
   .atitle { flex: 1; min-width: 0; }
-  .atitle b { display: block; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-  .atitle span { display: block; font-size: 12.5px; color: rgba(255,255,255,.88); margin-top: 2px; }
-  .chip { background: #fff; color: var(--accent-ink); font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 100px; white-space: nowrap; }
+  .atitle b { display: block; font-size: 15px; font-weight: 700; }
+  .atitle span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .chip { background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 100px; white-space: nowrap; }
   .attend .card { border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; padding: 12px 16px; min-height: 62px; background: var(--bg); }
-  .attend .card:first-of-type { border-top: 0; }
   .attend .card:hover { background: #FAFCFB; }
   .attend .msg { padding: 28px 16px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .tile { position: relative; aspect-ratio: 1 / 1; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--bg); border: 1.5px solid var(--border); border-radius: 22px; padding: 16px; }
   .tile:hover, .tile:active { border-color: var(--accent); background: #FAFCFB; }
+  .tile--primary, .tile--primary:hover, .tile--primary:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tile--primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+  .tile--primary .tico { background: rgba(255,255,255,.22); color: #fff; }
+  .tile--primary .tsub { color: rgba(255,255,255,.92); }
+  .tchev { position: absolute; top: 16px; right: 16px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; transition: transform .2s; }
+  .tchev svg { width: 22px; height: 22px; }
+  .tile--primary[aria-expanded="true"] .tchev { transform: rotate(180deg); }
   .tile--wide { grid-column: 1 / -1; aspect-ratio: auto; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 14px 16px; }
   .tico { width: 44px; height: 44px; border-radius: 14px; background: var(--accent-tint); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .tico svg { width: 24px; height: 24px; }
@@ -126,8 +132,8 @@
   const API_URL = location.hostname === 'teachers.fortepiano.in' ? PROD_URL : STAGING_URL;
   const KEY = 'fp_token';
   const main = document.getElementById('main');
-  const PAGE_VERSION = '2026-12-03.1';   // keep in step with APP_VERSION in Core.gs when both change
-  const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '' };
+  const PAGE_VERSION = '2026-12-04.1';   // keep in step with APP_VERSION in Core.gs when both change
+  const S = { token: null, role: '', students: [], stages: [], logged: {}, loggedIds: {}, today: '', maxBack: 3, view: 'msg', form: null, pauseMax: 31, myName: '', attendOpen: false };
   document.getElementById('ver').textContent = 'page ' + PAGE_VERSION;
 
   const ERRORS = {
@@ -310,6 +316,7 @@
     chart: ICON_OPEN + '<path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
     wallet: ICON_OPEN + '<path d="M7 6h10M7 10h10M9 6c4 0 6 2 6 4s-2 4-6 4l6 5"/></svg>',
     refresh: ICON_OPEN + '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+    chev: ICON_OPEN + '<path d="M6 9l6 6 6-6"/></svg>',
     clip: ICON_OPEN + '<path d="M8 4h8l3 3v13H5V4z"/><path d="M9 12h6M9 16h4"/></svg>'
   };
 
@@ -344,19 +351,24 @@
         s.renewalDue ? h('span', { className: 'badge warn', textContent: 'Renewal due' }) : null,
         done ? h('span', { className: 'badge ' + (done === 'ABSENT' ? 'absent' : 'done'), textContent: (done === 'ABSENT' ? 'Absent today' : 'Logged today') + ' ›' }) : null);
     });
-    put(
-      h('div', { className: 'attend' },
-        h('div', { className: 'ahead' },
-          h('span', { className: 'tico', innerHTML: ICONS.check }),
-          h('div', { className: 'atitle' }, h('b', { textContent: 'Mark Attendance' }), h('span', { textContent: 'Today · ' + todayText })),
-          available.length ? h('span', { className: 'chip', textContent: `${marked} of ${available.length} marked` }) : null),
-        ...(rows.length ? rows : [h('div', { className: 'msg', textContent: 'No students are assigned to you yet.' })])),
-      h('div', { className: 'tiles' },
-        tile('calendar', 'Schedule', 'Next 3 days', showSchedule),
-        tile('chart', 'Weekly report', 'Classes and marking', () => showWeekly()),
-        earn,
-        tile('refresh', 'Make-ups', pendingCount ? `${pendingCount} waiting` : 'None pending', showPending, pendingCount),
-        S.role === 'ADMIN' ? tile('clip', 'Assessment', 'Log a head teacher session', showPicker, 0, true) : null));
+    const panel = h('div', { className: 'attend', hidden: !S.attendOpen },
+      h('div', { className: 'ahead' },
+        h('div', { className: 'atitle' }, h('b', { textContent: 'Your students' }), h('span', { textContent: 'Today · ' + todayText + '. Tap a student to mark attendance.' })),
+        available.length ? h('span', { className: 'chip', textContent: `${marked} of ${available.length} marked` }) : null),
+      ...(rows.length ? rows : [h('div', { className: 'msg', textContent: 'No students are assigned to you yet.' })]));
+    const attend = tile('check', 'Mark Attendance', available.length ? `${marked} of ${available.length} marked today` : 'No students yet', null);
+    attend.classList.add('tile--primary');
+    attend.append(h('span', { className: 'tchev', innerHTML: ICONS.chev }));
+    attend.setAttribute('aria-expanded', String(!!S.attendOpen));
+    attend.onclick = () => { S.attendOpen = !S.attendOpen; panel.hidden = !S.attendOpen; attend.setAttribute('aria-expanded', String(S.attendOpen)); };
+    put(h('div', { className: 'tiles' },
+      attend,
+      tile('calendar', 'Schedule', 'Next 3 days', showSchedule),
+      panel,
+      tile('chart', 'Weekly report', 'Classes and marking', () => showWeekly()),
+      earn,
+      tile('refresh', 'Make-ups', pendingCount ? `${pendingCount} waiting` : 'None pending', showPending, pendingCount, S.role !== 'ADMIN'),   // five tiles: the last one is wide so no slot is left empty
+      S.role === 'ADMIN' ? tile('clip', 'Assessment', 'Log a head teacher session', showPicker) : null));
     loadStrip(earn);
   }
 
